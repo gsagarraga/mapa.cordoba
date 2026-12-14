@@ -8,15 +8,6 @@
 <meta name="author" content="Gonzalo Sagarraga">
 <meta name="theme-color" content="#971b2f">
 
-<!-- Google Analytics 4 -->
-<!-- Reemplazá G-XXXXXXXXXX por tu Measurement ID real (Google Analytics > Administrar > Flujos de datos > tu flujo web) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-XXXXXXXXXX');
-</script>
 <link rel="canonical" href="https://gsagarraga.github.io/mapa.cordoba/">
 
 <!-- Favicons -->
@@ -7090,6 +7081,7 @@
   </div>
   <section class="panel" aria-label="Datos del mapa">
     <div class="panel-controls">
+      <div id="load-status" role="status">Cargando datos…</div>
       <h2 id="category-title">Producto Bruto Regional</h2>
       <p id="category-desc">Millones de $ constantes de 2004, por departamento.</p>
 
@@ -7136,7 +7128,7 @@
         </button>
         <button class="main-action-btn" id="informeToggle" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6l3 3v17H6V5l3-3z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="15" y2="14"/><line x1="9" y1="18" x2="13" y2="18"/></svg>
-          Informe completo
+          <span id="report-label">Informe completo</span>
         </button>
       </div>
     </div>
@@ -7234,7 +7226,7 @@
 
 <div id="informeApp">
   <div class="compare-topbar">
-    <h2>Informe completo · <span id="informe-dept-name">Departamento</span></h2>
+    <h2><span id="report-title">Informe completo</span> · <span id="informe-dept-name">Departamento</span></h2>
     <div class="compare-topbar-actions">
       <select id="informe-dept-select" style="font:inherit; font-size:.82rem; padding:.4rem .6rem; border-radius:8px; border:1px solid var(--border);"></select>
       <button class="compare-btn" id="informePrint" type="button" title="Descargar PDF A4">
@@ -7268,10 +7260,9 @@
 
 <script>
 (function(){
-  function initApp(PBR, CENSO, MATRICULA, SALUD, VITALES, EMPLEO, SOCIODEMO, MERCADOLABORAL, CONDVIDA){
+  async function initApp(){
   // ---------------------------------------------------------------
-  // 0) Datos ya cargados (ver loadDataAndInit más abajo) y registro
-  //    de nombres/slugs a partir de los departamentos del mapa
+  // 0) Registro de nombres/slugs a partir de los departamentos del mapa
   // ---------------------------------------------------------------
   const DEPARTAMENTOS = {};
   document.querySelectorAll('.depto').forEach(function(el){
@@ -7298,22 +7289,21 @@
     if(typeof gtag === 'function') gtag('event', name, params || {});
   }
 
-  const DATASETS = {
+  const sources = Object.create(null);
+  const definitions = {
     pbr: {
       label: 'Producto Bruto Regional',
       desc: 'Millones de $ constantes de 2004, por departamento.',
       hasYears: true,
-      years: PBR.years,
       mainCode: 'PGB',
-      variables: PBR.categories,
       valueFormat: function(v){ return '$ ' + fmt.format(v) + ' M'; },
       getValue: function(slug, code, year){
-        const d = PBR.departments[slug];
+        const d = sources.pbr.departments[slug];
         const yr = d && d.byYear[year];
         return yr ? (yr[code] || 0) : 0;
       },
       getProvincial: function(code, year){
-        return (PBR.provincial[year] && PBR.provincial[year][code]) || 0;
+        return (sources.pbr.provincial[year] && sources.pbr.provincial[year][code]) || 0;
       },
       composition: { keys:['BIENES','SERVICIOS'], labels:['Bienes','Servicios'], colors:['#971b2f','#6cace4'] }
     },
@@ -7322,14 +7312,13 @@
       desc: 'Censo Nacional de Población, Hogares y Viviendas 2022 (INDEC), por departamento.',
       hasYears: false,
       mainCode: 'POB_TOTAL',
-      variables: CENSO.variables,
       valueFormat: function(v, code){ return fmt.format(v) + (code ? ' ' + unitForCenso(code) : ''); },
       getValue: function(slug, code){
-        const d = CENSO.departments[slug];
+        const d = sources.censo.departments[slug];
         return d ? (d.values[code] || 0) : 0;
       },
       getProvincial: function(code){
-        return CENSO.provincial[code] || 0;
+        return sources.censo.provincial[code] || 0;
       },
       composition: { keys:['POB_MUJER','POB_VARON'], labels:['Mujeres','Varones'], colors:['#971b2f','#6cace4'] }
     },
@@ -7337,17 +7326,15 @@
       label: 'Educación (matrícula)',
       desc: 'Alumnos matriculados por nivel educativo, Relevamiento Anual. Años 1998–2025.',
       hasYears: true,
-      years: MATRICULA.years,
       mainCode: 'TOTAL_MATRICULA',
-      variables: MATRICULA.variables,
       valueFormat: function(v){ return fmt.format(v) + ' alumnos'; },
       getValue: function(slug, code, year){
-        const d = MATRICULA.departments[slug];
+        const d = sources.matricula.departments[slug];
         const yr = d && d.byYear[year];
         return yr ? (yr[code] || 0) : 0;
       },
       getProvincial: function(code, year){
-        return (MATRICULA.provincial[year] && MATRICULA.provincial[year][code]) || 0;
+        return (sources.matricula.provincial[year] && sources.matricula.provincial[year][code]) || 0;
       },
       composition: { keys:['VARONES','MUJERES'], labels:['Varones','Mujeres'], colors:['#6cace4','#971b2f'] }
     },
@@ -7356,14 +7343,13 @@
       desc: 'Población según tenencia de cobertura de salud, Censo Provincial 2008.',
       hasYears: false,
       mainCode: 'SI',
-      variables: SALUD.variables,
       valueFormat: function(v){ return fmt.format(v) + ' hab.'; },
       getValue: function(slug, code){
-        const d = SALUD.departments[slug];
+        const d = sources.salud.departments[slug];
         return d ? (d[code] || 0) : 0;
       },
       getProvincial: function(code){
-        return SALUD.provincial[code] || 0;
+        return sources.salud.provincial[code] || 0;
       },
       composition: { keys:['SI','NO'], labels:['Con cobertura','Sin cobertura'], colors:['#6cace4','#971b2f'] }
     },
@@ -7371,20 +7357,18 @@
       label: 'Hechos Vitales',
       desc: 'Nacimientos, matrimonios, defunciones y tasas según lugar de residencia. Años 2007–2023.',
       hasYears: true,
-      years: VITALES.years,
       mainCode: 'NACIDOS_VIVOS',
-      variables: VITALES.variables,
       valueFormat: function(v, code){
         if(code && code.indexOf('TASA') === 0) return fmtPct.format(v) + ' ‰';
         return fmt.format(v);
       },
       getValue: function(slug, code, year){
-        const d = VITALES.departments[slug];
+        const d = sources.vitales.departments[slug];
         const yr = d && d.byYear[year];
         return yr ? (yr[code] || 0) : 0;
       },
       getProvincial: function(code, year){
-        return (VITALES.provincial[year] && VITALES.provincial[year][code]) || 0;
+        return (sources.vitales.provincial[year] && sources.vitales.provincial[year][code]) || 0;
       },
       composition: { keys:['NACIDOS_VIVOS','DEFUNCIONES'], labels:['Nacidos vivos','Defunciones'], colors:['#6cace4','#971b2f'] }
     },
@@ -7392,22 +7376,20 @@
       label: 'Empleo y Remuneraciones',
       desc: 'Empleo asalariado registrado y remuneración media del sector privado, en pesos corrientes (sin ajustar por inflación). Promedio anual, 2019–2025. Sobremonte no tiene datos publicados por la fuente.',
       hasYears: true,
-      years: EMPLEO.years,
       mainCode: 'EMPLEO_ASALARIADO',
-      variables: EMPLEO.variables,
       valueFormat: function(v, code){
         if(v === null || v === undefined) return 'Sin datos';
         if(code === 'REMUNERACION_MEDIA') return '$ ' + fmt.format(v);
         return fmt.format(v) + ' puestos';
       },
       getValue: function(slug, code, year){
-        const d = EMPLEO.departments[slug];
+        const d = sources.empleo.departments[slug];
         const yr = d && d.byYear[year];
         const v = yr ? yr[code] : null;
         return (v === null || v === undefined) ? null : v;
       },
       getProvincial: function(code, year){
-        return (EMPLEO.provincial[year] && EMPLEO.provincial[year][code]) || 0;
+        return (sources.empleo.provincial[year] && sources.empleo.provincial[year][code]) || 0;
       },
       composition: null
     },
@@ -7416,7 +7398,6 @@
       desc: 'Densidad, estructura de edad y vivienda. Fuente: Dirección General de Estadística y Censos de Córdoba, 2022.',
       hasYears: false,
       mainCode: 'DENSIDAD',
-      variables: SOCIODEMO.variables,
       valueFormat: function(v, code){
         if(code === 'DENSIDAD') return fmt.format(v) + ' hab/km²';
         if(code === 'SUPERFICIE') return fmt.format(v) + ' km²';
@@ -7426,10 +7407,10 @@
         return fmtPct.format(v);
       },
       getValue: function(slug, code){
-        const d = SOCIODEMO.departments[slug];
+        const d = sources.sociodemo.departments[slug];
         return d ? (d.values[code] || 0) : 0;
       },
-      getProvincial: function(code){ return SOCIODEMO.provincial[code] || 0; },
+      getProvincial: function(code){ return sources.sociodemo.provincial[code] || 0; },
       composition: { keys:['PCT_VARONES','PCT_MUJERES'], labels:['Varones','Mujeres'], colors:['#6cace4','#971b2f'] }
     },
     mercadolaboral: {
@@ -7437,13 +7418,12 @@
       desc: 'Condición de actividad de la población (PEA). Fuente: Dirección General de Estadística y Censos de Córdoba, 2022.',
       hasYears: false,
       mainCode: 'TASA_DESOCUPACION',
-      variables: MERCADOLABORAL.variables,
       valueFormat: function(v){ return fmtPct.format(v) + '%'; },
       getValue: function(slug, code){
-        const d = MERCADOLABORAL.departments[slug];
+        const d = sources.mercadolaboral.departments[slug];
         return d ? (d.values[code] || 0) : 0;
       },
-      getProvincial: function(code){ return MERCADOLABORAL.provincial[code] || 0; },
+      getProvincial: function(code){ return sources.mercadolaboral.provincial[code] || 0; },
       composition: { keys:['OCUP_VARONES_PCT','OCUP_MUJERES_PCT'], labels:['Ocupados varones','Ocupadas mujeres'], colors:['#6cace4','#971b2f'] }
     },
     condvida: {
@@ -7451,16 +7431,65 @@
       desc: 'Necesidades Básicas Insatisfechas y acceso a servicios. Fuente: Dirección General de Estadística y Censos de Córdoba, 2022.',
       hasYears: false,
       mainCode: 'NBI_TOTAL',
-      variables: CONDVIDA.variables,
       valueFormat: function(v){ return fmtPct.format(v) + '%'; },
       getValue: function(slug, code){
-        const d = CONDVIDA.departments[slug];
+        const d = sources.condvida.departments[slug];
         return d ? (d.values[code] || 0) : 0;
       },
-      getProvincial: function(code){ return CONDVIDA.provincial[code] || 0; },
+      getProvincial: function(code){ return sources.condvida.provincial[code] || 0; },
       composition: null
     }
   };
+
+  // El orden de las definiciones determina el menú y el primer tema disponible.
+  const keys = Object.keys(definitions);
+  const DATASETS = Object.create(null);
+  const results = await Promise.allSettled(keys.map(async function(key){
+    const data = await fetchJSON('data/' + key + '.json');
+    const cat = definitions[key];
+    const variables = key === 'pbr' ? data.categories : data.variables;
+    if(!Array.isArray(variables) || !variables.every(v => v && v.code && v.label) ||
+       !variables.some(v => v.code === cat.mainCode) || !data.provincial ||
+       (cat.hasYears && (!Array.isArray(data.years) || !data.years.length))){
+      throw new Error('Faltan variables, años o totales provinciales');
+    }
+    for(const slug of Object.keys(DEPARTAMENTOS)){
+      const dep = data.departments && data.departments[slug];
+      const values = dep && (cat.hasYears ? dep.byYear : key === 'salud' ? dep : dep.values);
+      if(!values || typeof values !== 'object' || Array.isArray(values) || !Object.keys(values).length){
+        throw new Error('Faltan datos de ' + slug);
+      }
+    }
+    return {data, variables};
+  }));
+
+  const missing = [];
+  results.forEach(function(result, i){
+    const key = keys[i], cat = definitions[key];
+    if(result.status === 'rejected'){
+      missing.push(cat.label);
+      console.warn('Fuente no disponible: ' + key, result.reason);
+      return;
+    }
+    const {data, variables} = result.value;
+    sources[key] = data;
+    DATASETS[key] = {...cat, variables, years:data.years};
+  });
+  const available = Object.keys(DATASETS);
+  const partialNote = missing.length ? 'Informe parcial. Sin datos de ' + missing.join(', ') + '.' : '';
+  if(!available.length){
+    document.querySelectorAll('.panel-controls > :not(#load-status)').forEach(el => el.style.display = 'none');
+    showLoadError('No se pudo cargar ninguna categoría. Revisá la conexión.');
+    return;
+  }
+  if(missing.length){
+    showLoadError('Categorías no disponibles: ' + missing.join(', ') + '. Se muestran las demás.');
+    document.getElementById('report-label').textContent = 'Informe parcial';
+    document.getElementById('ficha-informe-btn').title = 'Descargar informe parcial (PDF A4)';
+    document.getElementById('report-title').textContent = 'Informe parcial';
+  }else{
+    document.getElementById('load-status').hidden = true;
+  }
 
   function hexToRgb(hex){
     hex = hex.replace('#','');
@@ -7495,7 +7524,11 @@
 
   buildCategorySelect(categorySelect);
 
-  yearSlider.max = activeCat().years.length - 1;
+  categoryTitle.textContent = activeCat().label;
+  categoryDesc.textContent = activeCat().desc;
+  populateVariables(activeCat());
+  syncYearRange(activeCat());
+  if(activeCat().hasYears) yearSlider.value = yearSlider.max;
 
   const COLOR_FROM = '#f1e9db';
   const COLOR_MID = '#c65a68';
@@ -7583,9 +7616,12 @@
   }
 
   function buildCategorySelect(selectEl){
-    selectEl.innerHTML = Object.keys(DATASETS).map(function(key){
-      return '<option value="'+key+'">'+DATASETS[key].label+'</option>';
+    selectEl.innerHTML = keys.map(function(key){
+      const unavailable = !DATASETS[key];
+      return '<option value="'+key+'"'+(unavailable ? ' disabled' : '')+'>'+
+        definitions[key].label+(unavailable ? ' (sin datos)' : '')+'</option>';
     }).join('');
+    selectEl.value = available[0];
   }
 
   // pinta los .depto dentro de un <svg> puntual (mapa principal o clones del
@@ -7930,7 +7966,7 @@
       '<div><div class="fx-h">Datos generales</div><div class="fx-facts">'+facts.join('')+'</div></div>';
 
     // --- en otras categorías ---
-    const cards = INFORME_ORDER.filter(function(k){ return k !== catKey && DATASETS[k]; }).map(function(k){
+    const cards = available.filter(function(k){ return k !== catKey && DATASETS[k]; }).map(function(k){
       const c = DATASETS[k];
       const y = c.hasYears ? c.years[c.years.length-1] : null;
       const v = c.getValue(slug, c.mainCode, y);
@@ -7943,8 +7979,9 @@
     }).join('');
 
     fichaFields.innerHTML = '<div class="fx-grid"><div class="fx-side">'+side+'</div><div class="fx-main">'+main+'</div></div>'+
-      '<div class="fx-others"><div class="fx-h">'+dep.name+' en las otras categorías <span style="text-transform:none;letter-spacing:0">· tocá una para ver el mapa · todas las variables en el <button type="button" class="fx-link" id="fx-informe-link">informe completo</button></span></div><div class="fx-cards">'+cards+'</div></div>';
+      '<div class="fx-others"><div class="fx-h">'+dep.name+' en las otras categorías <span style="text-transform:none;letter-spacing:0">· tocá una para ver el mapa · variables disponibles en el <button type="button" class="fx-link" id="fx-informe-link">informe '+(partialNote ? 'parcial' : 'completo')+'</button></span></div><div class="fx-cards">'+cards+'</div></div>';
 
+    if(partialNote) fichaFields.insertAdjacentHTML('beforeend', '<p>'+partialNote+'</p>');
     const mapBox = document.getElementById('fx-map');
     ensureFichaMap(mapBox);
     requestAnimationFrame(fitFichaChart);
@@ -7997,7 +8034,6 @@
   // ---------------------------------------------------------------
   // Modo de comparación: dos mapas independientes lado a lado
   // ---------------------------------------------------------------
-  const compareDefaults = { A:{cat:'pbr', code:'PGB'}, B:{cat:'pbr', code:'PGB'} };
   let compareBuilt = false;
 
   function syncCompareYear(col, cat){
@@ -8094,9 +8130,7 @@
       const catSel = document.getElementById('cmp-category-'+col);
       const varSel = document.getElementById('cmp-variable-'+col);
       buildCategorySelect(catSel);
-      catSel.value = compareDefaults[col].cat;
       populateVariables(DATASETS[catSel.value], varSel);
-      varSel.value = compareDefaults[col].code;
       syncCompareYear(col, DATASETS[catSel.value]);
 
       catSel.addEventListener('change', function(){
@@ -8157,6 +8191,11 @@
   (function initCompareFromURL(){
     const params = new URLSearchParams(window.location.search);
     if(params.get('compare') !== '1') return;
+    const unavailable = ['catA','catB'].some(param => params.get(param) && !DATASETS[params.get(param)]);
+    if(unavailable){
+      showLoadError('No se puede abrir la comparación solicitada. Elegí dos categorías disponibles.');
+      return;
+    }
     buildCompareMaps();
     ['A','B'].forEach(function(col){
       const c = params.get('cat'+col);
@@ -8167,7 +8206,7 @@
         const varSel = document.getElementById('cmp-variable-'+col);
         catSel.value = c;
         populateVariables(DATASETS[c], varSel);
-        if(v) varSel.value = v;
+        if(DATASETS[c].variables.some(item => item.code === v)) varSel.value = v;
         syncCompareYear(col, DATASETS[c]);
         if(y) document.getElementById('cmp-year-slider-'+col).value = y;
         repaintCompare(col);
@@ -8311,7 +8350,6 @@
   // Informe completo por departamento: todas las categorías y
   // variables que tengamos, en una sola vista imprimible.
   // ---------------------------------------------------------------
-  const INFORME_ORDER = ['pbr','censo','matricula','salud','vitales','empleo','sociodemo','mercadolaboral','condvida'];
   const informeDeptSelect = document.getElementById('informe-dept-select');
   const informeDeptName = document.getElementById('informe-dept-name');
   const informeWrap = document.getElementById('informeWrap');
@@ -8336,7 +8374,7 @@
     informeDeptName.textContent = DEPARTAMENTOS[slug].name;
     informeDeptSelect.value = slug;
 
-    const sections = INFORME_ORDER.map(function(key){
+    const sections = available.map(function(key){
       const cat = DATASETS[key];
       if(!cat) return '';
       const year = cat.hasYears ? cat.years[cat.years.length-1] : null;
@@ -8378,7 +8416,7 @@
         '</div>';
     }).join('');
 
-    informeWrap.innerHTML = '<div class="informe-grid">'+sections+'</div>';
+    informeWrap.innerHTML = (partialNote ? '<p>'+partialNote+'</p>' : '') + '<div class="informe-grid">'+sections+'</div>';
   }
 
   function enterInformeMode(slug){
@@ -8471,7 +8509,7 @@
     populateVariables(cat);
     syncYearRange(cat);
     const v = params.get('var');
-    if(v) variableSelect.value = v;
+    if(cat.variables.some(item => item.code === v)) variableSelect.value = v;
     const y = params.get('year');
     if(y && cat.hasYears){
       const idx = cat.years.indexOf(y);
@@ -8615,9 +8653,9 @@
     addFact(S, 'VAR_INTERCENSAL', 'Variación 2010–2022'); addFact(C, 'HOGARES', 'Hogares'); addFact(V, 'NBI_TOTAL', 'Hogares con NBI');
     addFact(M, 'TASA_DESOCUPACION', 'Desocupación');
     let h = '<div class="pdf-head pdf-keep"><div class="pdf-head-txt"><div class="pdf-kicker">Informe departamental · Provincia de Córdoba</div>'+
-      '<h1>'+dep.name+'</h1><div class="pdf-date">Todas las categorías y variables del Mapa interactivo de Córdoba · '+todayStr()+'</div>'+
+      '<h1>'+dep.name+'</h1><div class="pdf-date">'+(partialNote || 'Todas las categorías y variables del Mapa interactivo de Córdoba')+' · '+todayStr()+'</div>'+
       '<div class="pdf-facts">'+facts.join('')+'</div></div><div class="pdf-map"></div></div>';
-    INFORME_ORDER.forEach(function(key){
+    available.forEach(function(key){
       const cat = DATASETS[key]; if(!cat) return;
       const year = cat.hasYears ? cat.years[cat.years.length-1] : null;
       let chart = '';
@@ -8739,47 +8777,41 @@
   // ---------------------------------------------------------------
   // Init
   // ---------------------------------------------------------------
-  populateVariables(activeCat());
   populateInformeSelect();
   updateMap();
 
   } // fin de initApp
 
   // ---------------------------------------------------------------
-  // Carga de las 6 planillas de datos (el mapa SVG ya queda embebido en el
-  // HTML, así no depende de ningún fetch para mostrarse).
-  // ---------------------------------------------------------------
-  function fetchJSON(url){
-    return fetch(url).then(function(r){
-      if(!r.ok) throw new Error('No se pudo cargar ' + url + ' (HTTP ' + r.status + ')');
-      return r.json();
-    });
+  async function fetchJSON(url){
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try{
+      const response = await fetch(url, {signal:controller.signal});
+      if(!response.ok) throw new Error(url + ' (HTTP ' + response.status + ')');
+      return await response.json();
+    }finally{
+      clearTimeout(timer);
+    }
   }
 
   function showLoadError(message){
-    const banner = document.createElement('div');
-    banner.textContent = message;
-    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:200;background:#971b2f;color:#fff;font-family:Rubik,sans-serif;font-size:.85rem;text-align:center;padding:.6rem 1rem;';
-    document.body.appendChild(banner);
+    const notice = document.getElementById('load-status');
+    notice.hidden = false;
+    notice.style.cssText = 'padding:.75rem;margin-bottom:1rem;background:#fff2dd;color:#562414;border-radius:.5rem;font-size:.9rem';
+    notice.textContent = message + ' ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Volver a cargar el mapa';
+    retry.style.cssText = 'font:inherit;text-decoration:underline;cursor:pointer;color:inherit;background:none;border:0;padding:.4rem 0';
+    retry.addEventListener('click', () => location.reload());
+    notice.appendChild(retry);
   }
 
-  Promise.all([
-    fetchJSON('data/pbr.json'),
-    fetchJSON('data/censo.json'),
-    fetchJSON('data/matricula.json'),
-    fetchJSON('data/salud.json'),
-    fetchJSON('data/vitales.json'),
-    fetchJSON('data/empleo.json'),
-    fetchJSON('data/sociodemo.json'),
-    fetchJSON('data/mercadolaboral.json'),
-    fetchJSON('data/condvida.json')
-  ]).then(function(results){
-    initApp(results[0], results[1], results[2], results[3], results[4], results[5], results[6], results[7], results[8]);
-  }).catch(function(err){
-    console.error('Error cargando datos del mapa interactivo:', err);
-    showLoadError((err && err.message ? err.message : 'No se pudieron cargar los datos.') + ' — Recargá la página o revisá tu conexión.');
+  initApp().catch(function(error){
+    console.error(error);
+    showLoadError('No se pudo iniciar el mapa.');
   });
-
 })();
 </script>
 </body>

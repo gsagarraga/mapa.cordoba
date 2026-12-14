@@ -2,7 +2,11 @@
 
 ## Entrada y datos
 
-index.html incluye el SVG y carga con Promise.all nueve archivos de data/ antes de ejecutar initApp. Si una petición falla, showLoadError muestra un aviso.
+El SVG está en `index.html`. Al iniciar, `initApp` recorre las claves de `definitions` y solicita en paralelo los archivos correspondientes de `data/`. Cada solicitud tiene un límite de 12 segundos. `Promise.allSettled` permite evaluar cada resultado por separado una vez terminadas las solicitudes.
+
+Se comprueban la variable principal, las etiquetas, los años cuando corresponden, la presencia de totales y la estructura de los 26 departamentos. La validación es estructural y no certifica la exactitud de cada valor. Solo las fuentes válidas pasan a `DATASETS`. La primera disponible se usa como predeterminada. Las demás quedan identificadas en los selectores si fallaron.
+
+Las fichas y los informes parciales indican las categorías ausentes. Si un enlace de comparación pide un tema ausente, se muestra un aviso en la vista principal. El botón de reintento recarga la página completa y conserva los parámetros de la URL.
 
 ## Componentes y dependencias
 

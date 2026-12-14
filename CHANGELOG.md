@@ -1,5 +1,11 @@
 # Historial · Mapa interactivo de Córdoba
 
+## 2026-12-13 · Disponibilidad por categoría
+
+- El mapa, las tablas y las comparaciones pueden abrirse aunque falte una fuente, incluso la de PBR. Los informes parciales identifican las categorías ausentes.
+- Se conserva la variable válida de un enlace compartido al iniciar el mapa.
+- Se retiró la carga externa de Analytics con el identificador de ejemplo. Se conservan los puntos de medición para una posible configuración futura.
+
 ## 2026-12-13 · Documentación de mantenimiento
 
 Base revisada en [937a77f](https://github.com/gsagarraga/mapa.cordoba/commit/937a77f002045e6813c1a136aa4f4a3018cc8745). Se documentaron la estructura, las pruebas sugeridas y los pendientes. Esta entrada inicia el registro y no reconstruye versiones anteriores. Solo se modificó documentación.
