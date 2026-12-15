@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preload" href="data/censo.json" as="fetch" crossorigin>
+<style>:focus-visible{outline:3px solid #2786cc;outline-offset:3px;box-shadow:0 0 0 3px white}</style>
 <title>Mapa interactivo de Córdoba · PBR, Censo, Educación, Salud y Hechos Vitales</title>
 <meta name="description" content="Explorá los 26 departamentos de la Provincia de Córdoba (Argentina) con datos de Producto Bruto Regional, Censo 2022, matrícula educativa, cobertura de salud y hechos vitales. Mapa interactivo con fichas por departamento, rankings y modo de comparación.">
 <meta name="author" content="Gonzalo Sagarraga">
@@ -1446,6 +1449,8 @@
 </style>
 </head>
 <body>
+<style>.ir-contenido{position:fixed;z-index:99999;left:8px;top:-120px;padding:12px 16px;background:white;color:#122241}.ir-contenido:focus{top:8px}</style>
+<a class="ir-contenido" href="#contenido">Saltar al contenido</a>
 
 <div class="page">
 <header class="hero" id="hero">
@@ -1469,7 +1474,7 @@
     <a class="hero-btn primary sim-link" href="simulador-bus.html" aria-label="Simulador de Boleta Única de Sufragio (BUS)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="7" width="3" height="3" rx=".5"/><path d="M12 8.5h5"/><rect x="7" y="13" width="3" height="3" rx=".5"/><path d="M12 14.5h5"/><path d="M7.4 8.6l.8.8 1.4-1.7"/></svg><span class="lbl-full">Simulador de Boleta Única de Sufragio (BUS)</span><span class="lbl-short" aria-hidden="true">Simulador de la BUS</span><span class="hero-badge">Nuevo</span></a>
   </nav>
 </header>
-<main class="content">
+<main id="contenido" class="content">
   <div class="map-block">
     <div class="map-card">
     <div class="map-toolbar">
