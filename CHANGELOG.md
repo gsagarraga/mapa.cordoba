@@ -1,5 +1,9 @@
 # Historial · Mapa interactivo de Córdoba
 
+## 2026-12-15 · Navegación móvil
+
+El botón Atrás permite cerrar las fichas, la tabla, la comparación, el informe y el aviso del simulador sin salir de la página.
+
 ## 2026-12-13 · Disponibilidad por categoría
 
 - El mapa, las tablas y las comparaciones pueden abrirse aunque falte una fuente, incluso la de PBR. Los informes parciales identifican las categorías ausentes.
