@@ -25,3 +25,11 @@ El bloque de navegación al final del HTML usa pushState y popstate para cerrar 
 ## Control de publicación
 
 Ejecutá `python3 tests/sitio.py` antes de integrar cambios. Verifica metadatos, dependencias locales, sintaxis JavaScript y los controles de datos disponibles. Si cambia la interfaz, renová `docs/vista.webp` desde la portada pública y revisá el teclado y el ancho móvil.
+
+## Descargas vectoriales
+
+Al pedir el primer PDF se cargan lib/pdf-vector.js y lib/pdf-fonts.js. La ficha toma una copia del panel seleccionado y el informe usa informeDocHtml. El mapa traduce los contornos SVG de los 26 departamentos (órdenes M, L, H y V absolutas y relativas), con sus transformaciones. Si cambia el SVG, revisar esos comandos y los selectores de series y tablas.
+
+Las fuentes estáticas MapaPDF se derivan con fontTools de fonts/rubik.woff2 en pesos 400 y 700 (licencia fonts/OFL.txt). Se agregaron los triángulos de comparación y se guardaron los TTF en base64 con anchos en unidades de 1000 y mapas de glifos. El PDF incluye tablas ToUnicode para copiar cifras y texto. html2canvas se reserva para PNG.
+
+Al probar descargas, verificar con pdfimages -list que no haya imágenes, con pdffonts que las dos fuentes estén incrustadas y con pdftotext que se recuperen los datos y tildes. Comprobar el nombre de cada departamento y la continuación de las tablas en hojas A4.

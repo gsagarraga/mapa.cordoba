@@ -1,5 +1,9 @@
 # Historial · Mapa interactivo de Córdoba
 
+## 2026-12-16 · PDF vectoriales
+
+La ficha en A4 horizontal y el informe en A4 vertical incluyen texto seleccionable, fuentes incrustadas y gráficos y mapas vectoriales. Las tablas repiten los títulos al cambiar de página. La descarga PNG conserva su resolución de 3540 píxeles de ancho.
+
 ## 2026-12-16 · Resolución de las descargas
 
 La ficha PNG y PDF se genera a 3540 píxeles de ancho con composición de escritorio. El informe A4 se procesa página por página a 307 ppp. Ambos PDF usan compresión sin pérdida cuando el navegador admite CompressionStream y JPEG de máxima calidad en navegadores anteriores.

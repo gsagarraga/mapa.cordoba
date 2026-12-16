@@ -80,3 +80,7 @@ for data in (ROOT / 'data').glob('*.json'):
 test = ROOT / 'tests' / 'verificar.py'
 if test.is_file():
     subprocess.run([sys.executable, str(test)], cwd=ROOT, check=True)
+
+# Los módulos PDF se cargan bajo demanda y no figuran como etiquetas script.
+for name in ('pdf-fonts.js', 'pdf-vector.js'):
+    subprocess.run(['node', '--check', str(ROOT / 'lib' / name)], check=True)

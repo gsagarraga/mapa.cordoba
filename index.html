@@ -8694,57 +8694,19 @@ body footer .gs-sign{padding-top:12px}
     setBusy('ficha-share-img', false);
   }
 
-  // RGB sin pérdida por franjas para limitar la memoria en celulares.
-  async function pdfImage(canvas){
-    const w = canvas.width, h = canvas.height;
-    if(!window.CompressionStream){
-      const blob = await canvasToBlob(canvas, 'image/jpeg', 1);
-      return {w, h, filter: 'DCTDecode', bytes: new Uint8Array(await blob.arrayBuffer())};
+  // Los recursos del PDF se cargan solo al descargar. El PNG sigue usando html2canvas.
+  let pdfReady;
+  function preparePDF(){
+    if(!pdfReady){
+      pdfReady = Promise.all(['lib/pdf-fonts.js','lib/pdf-vector.js'].map(src=>new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=src;
+        script.onload=resolve;
+        script.onerror=()=>reject(new Error('No se pudo cargar '+src));
+        document.head.appendChild(script);
+      }))).catch(err=>{pdfReady=null;throw err;});
     }
-    const ctx = canvas.getContext('2d');
-    const stream = new CompressionStream('deflate');
-    const compressed = new Response(stream.readable).arrayBuffer();
-    const writer = stream.writable.getWriter();
-    for(let y = 0; y < h; y += 64){
-      const rows = Math.min(64, h - y);
-      const rgba = ctx.getImageData(0, y, w, rows).data;
-      const rgb = new Uint8Array(w * rows * 3);
-      for(let i = 0, j = 0; i < rgba.length; i += 4){
-        rgb[j++] = rgba[i]; rgb[j++] = rgba[i+1]; rgb[j++] = rgba[i+2];
-      }
-      await writer.write(rgb);
-    }
-    await writer.close();
-    return {w, h, filter: 'FlateDecode', bytes: new Uint8Array(await compressed)};
-  }
-
-  // Tamaño en puntos. Cada página opaca se comprime de forma independiente.
-  function pdfFromPages(pages, pageW, pageH, title){
-    const enc = new TextEncoder();
-    const parts = [], offsets = [];
-    let len = 0;
-    function push(x){ const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
-    function obj(n, body){ offsets[n] = len; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); }
-    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    const n = pages.length;
-    const kids = pages.map(function(_, i){ return (3 + i*3) + ' 0 R'; }).join(' ');
-    obj(1, function(){ push('<< /Type /Catalog /Pages 2 0 R >>'); });
-    obj(2, function(){ push('<< /Type /Pages /Kids [' + kids + '] /Count ' + n + ' >>'); });
-    pages.forEach(function(p, i){
-      const po = 3 + i*3, io = po + 1, co = po + 2;
-      const content = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im' + i + ' Do Q';
-      obj(po, function(){ push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Resources << /XObject << /Im' + i + ' ' + io + ' 0 R >> >> /Contents ' + co + ' 0 R >>'); });
-      obj(io, function(){ push('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /' + p.filter + ' /Length ' + p.bytes.length + ' >>\nstream\n'); push(p.bytes); push('\nendstream'); });
-      obj(co, function(){ push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'); });
-    });
-    const info = 3 + n*3;
-    const safeTitle = String(title || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[()\\]/g, '');
-    obj(info, function(){ push('<< /Title (' + safeTitle + ') /Creator (gsagarraga.github.io/mapa.cordoba) >>'); });
-    const xref = len, total = info + 1;
-    let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
-    for(let k = 1; k < total; k++) x += String(offsets[k]).padStart(10, '0') + ' 00000 n \n';
-    push(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF');
-    return new Blob(parts, {type:'application/pdf'});
+    return pdfReady;
   }
 
   async function exportFichaAsPdf(){
@@ -8752,10 +8714,12 @@ body footer .gs-sign{padding-top:12px}
     trackEvent('download_ficha_pdf', { departamento: openSlug, category: categorySelect.value });
     setBusy('ficha-pdf', true);
     try{
-      const canvas = await captureFicha();
-      const page = await pdfImage(canvas);
-      const W = 595.28, H = +(W * canvas.height / canvas.width).toFixed(2);
-      downloadBlob(pdfFromPages([page], W, H, 'Ficha ' + DEPARTAMENTOS[openSlug].name), fichaFilename('pdf'));
+      const slug = openSlug, filename = fichaFilename('pdf');
+      const snapshot = document.getElementById('ficha').cloneNode(true);
+      const graph = snapshot.querySelector('.fx-chart svg');
+      if(graph && fichaChart) graph.outerHTML = bigChartSvg(fichaChart.series, fichaChart.year, 740, 140);
+      await preparePDF();
+      downloadBlob(await window.mapaVectorPDF.ficha(snapshot, slug, DEPARTAMENTOS[slug].name, todayStr()), filename);
     }catch(e){ alert('No se pudo generar el PDF: ' + e.message); }
     setBusy('ficha-pdf', false);
   }
@@ -8814,81 +8778,13 @@ body footer .gs-sign{padding-top:12px}
     trackEvent('download_informe_pdf', { departamento: slug });
     setBusy(btnId, true);
     const doc = document.createElement('div');
-    doc.className = 'pdf-doc';
-    doc.style.cssText = 'position:absolute;left:-30000px;top:0;width:714px;';
     try{
-      await loadH2C();
-      try{ await document.fonts.ready; }catch(e){}
       doc.innerHTML = informeDocHtml(slug);
-      document.body.appendChild(doc);
-      // minimapa de ubicación
-      const mm = document.getElementById('cordoba-map').cloneNode(true);
-      mm.removeAttribute('id');
-      const inset = mm.querySelector('#g4829'); if(inset) inset.remove();
-      mm.querySelectorAll('[id]').forEach(function(el){ el.removeAttribute('id'); });
-      mm.querySelectorAll('.depto').forEach(function(el){
-        el.style.setProperty('fill', el.getAttribute('data-slug') === slug ? '#971b2f' : '#efe6dc', 'important');
-        el.style.setProperty('stroke', el.getAttribute('data-slug') === slug ? '#4a0e16' : '#c9b3ad', 'important');
-      });
-      if(fichaMiniSvg && fichaMiniSvg.getAttribute('viewBox')) mm.setAttribute('viewBox', fichaMiniSvg.getAttribute('viewBox'));
-      mm.setAttribute('width', '150'); mm.setAttribute('height', '200');
-      doc.querySelector('.pdf-map').appendChild(mm);
-
-      // puntos de corte permitidos: inicio de cada sección y de cada fila (no la primera de cada tabla)
-      const base = doc.getBoundingClientRect().top;
-      const cuts = [];
-      doc.querySelectorAll('.pdf-sec').forEach(function(sec){
-        cuts.push(sec.getBoundingClientRect().top - base);
-        sec.querySelectorAll('tr.pdf-row').forEach(function(tr, i){ if(i > 0) cuts.push(tr.getBoundingClientRect().top - base); });
-      });
-      const note = doc.querySelector('.pdf-note'); if(note) cuts.push(note.getBoundingClientRect().top - base);
-      const totalH = doc.scrollHeight;
-
-      // 96 píxeles CSS por pulgada × 3,2 ≈ 307 ppp.
-      const SCALE = 3.2;
-      const PW = 794, PH = 1123, MX = 40, MT = 44, MB = 56;
-      const CH = PH - MT - MB;
-      const slices = [];
-      let start = 0;
-      while(start < totalH - 1){
-        let end = start + CH;
-        if(end < totalH){
-          const ok = cuts.filter(function(c){ return c > start + 40 && c <= end; });
-          if(ok.length) end = Math.max.apply(null, ok);
-        } else end = totalH;
-        slices.push([start, end]);
-        start = end;
-      }
-      const pages = [];
-      for(let i = 0; i < slices.length; i++){
-        // Renderizar solo una página por vez. No reescalar una captura del informe entero.
-        const pc = document.createElement('canvas');
-        pc.width = Math.round(PW*SCALE); pc.height = Math.round(PH*SCALE);
-        const ctx = pc.getContext('2d', {alpha:false, willReadFrequently:true});
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
-        const [top, bottom] = slices[i];
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(MX*SCALE, MT*SCALE, 714*SCALE, (bottom-top)*SCALE);
-        ctx.clip();
-        await window.html2canvas(doc, {
-          ignoreElements: el => el.parentElement === document.body && el !== doc && el.tagName !== 'STYLE',
-          canvas: pc, scale: SCALE, x: -MX, y: top-MT, width: PW, height: PH,
-          windowWidth: 1200, backgroundColor: null, logging: false
-        });
-        ctx.restore();
-        ctx.strokeStyle = '#ecdfd8'; ctx.lineWidth = SCALE;
-        ctx.beginPath(); ctx.moveTo(MX*SCALE, (PH-MB+18)*SCALE); ctx.lineTo((PW-MX)*SCALE, (PH-MB+18)*SCALE); ctx.stroke();
-        ctx.fillStyle = '#7a6a63'; ctx.font = (11*SCALE)+'px Rubik, sans-serif';
-        ctx.textAlign = 'left';  ctx.fillText(DEPARTAMENTOS[slug].name + ' · Informe departamental · gsagarraga.github.io/mapa.cordoba', MX*SCALE, (PH-MB+36)*SCALE);
-        ctx.textAlign = 'right'; ctx.fillText('Página ' + (i+1) + ' de ' + slices.length, (PW-MX)*SCALE, (PH-MB+36)*SCALE);
-        pages.push(await pdfImage(pc));
-        pc.width = pc.height = 0;
-      }
-      downloadBlob(pdfFromPages(pages, 595.28, 841.89, 'Informe ' + DEPARTAMENTOS[slug].name), 'informe-' + slug + '.pdf');
+      await preparePDF();
+      const file = await window.mapaVectorPDF.informe(doc, slug, DEPARTAMENTOS[slug].name);
+      downloadBlob(file, 'informe-' + slug + '.pdf');
     }catch(e){ alert('No se pudo generar el informe: ' + e.message); }
-    doc.remove();
-    setBusy(btnId, false);
+    finally{ setBusy(btnId, false); }
   }
 
   function roundRect(ctx, x, y, w, h, r){
