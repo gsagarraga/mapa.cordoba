@@ -6,6 +6,32 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preload" href="data/censo.json" as="fetch" crossorigin>
 <style>:focus-visible{outline:3px solid #2786cc;outline-offset:3px;box-shadow:0 0 0 3px white}</style>
+<style>
+.gs-sign{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;text-align:left;width:100%;max-width:1160px;margin:18px auto 0;padding:16px 0 0;border-top:1px solid var(--gs-line);font:400 14px/1.35 Rubik,system-ui,sans-serif;color:var(--gs-ink);letter-spacing:normal;text-transform:none}
+.gs-sign .gs-id,.gs-sign .gs-links,.gs-sign a{display:flex;align-items:center}
+.gs-sign .gs-id{gap:10px;min-width:0}
+.gs-sign .gs-logo{align-self:flex-start;font:850 18px/20px Rubik,system-ui,sans-serif;letter-spacing:-1.2px;color:var(--gs-soft)}
+.gs-sign .gs-logo span{color:var(--gs-accent)}
+.gs-sign .gs-name{display:block;font-size:16px;font-weight:650;letter-spacing:-.35px}
+.gs-sign .gs-city{display:block;font-size:13px;color:var(--gs-soft);margin-top:2px}
+.gs-sign .gs-links{gap:0 20px;flex-wrap:wrap}
+.gs-sign a{min-height:40px;gap:6px;text-decoration:none;color:var(--gs-ink);font:500 14px/1.3 Rubik,system-ui,sans-serif;background:none;border:0;padding:0}
+.gs-sign a.gs-more{color:var(--gs-accent);font-weight:650}
+.gs-sign a.gs-more:before{content:"";height:18px;width:1px;background:var(--gs-line);margin-right:12px}
+.gs-sign a:hover,.gs-sign a:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.gs-sign a:focus-visible{outline:2px solid var(--gs-accent);outline-offset:2px}
+.gs-sign svg{width:17px;height:17px;flex:none}
+@media(max-width:850px){
+.gs-sign{display:block;padding-top:15px}
+.gs-sign .gs-logo{font-size:16px;letter-spacing:-1px}
+.gs-sign .gs-links{display:flex;gap:0 8px;justify-content:space-between;margin-top:7px}
+.gs-sign a{min-height:44px;font-size:clamp(12px,3.65vw,14px)}
+.gs-sign a.gs-more{width:100%;justify-content:space-between;border-top:1px solid var(--gs-line);margin-top:3px;font-size:14px}
+.gs-sign a.gs-more:before{display:none}
+}
+@media print{.gs-sign .gs-links{display:none}}
+.gs-sign{--gs-ink:#2b201f;--gs-soft:#675951;--gs-accent:#971b2f;--gs-line:#dfd4cc;}footer .gs-sign{margin:0 auto;padding-top:6px} @media(min-width:851px){footer .gs-sign .gs-name{font-size:14px}footer .gs-sign .gs-city{font-size:12px}}
+</style>
 <title>Mapa interactivo de Córdoba · PBR, Censo, Educación, Salud y Hechos Vitales</title>
 <meta name="description" content="Explorá los 26 departamentos de la Provincia de Córdoba (Argentina) con datos de Producto Bruto Regional, Censo 2022, matrícula educativa, cobertura de salud y hechos vitales. Mapa interactivo con fichas por departamento, rankings y modo de comparación.">
 <meta name="author" content="Gonzalo Sagarraga">
@@ -7144,20 +7170,7 @@
   </section>
 </main>
 </div>
-<footer>
-  <p class="signature">Plataforma creada por Gonzalo Sagarraga · San Francisco, Córdoba, Argentina. 2026</p>
-  <div class="social-icons">
-    <a href="https://www.linkedin.com/in/gsagarraga/" target="_blank" rel="noopener" aria-label="LinkedIn">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.114 20.452H3.558V9h3.556v11.452z"/></svg>
-    </a>
-    <a href="https://www.instagram.com/gsagarraga/" target="_blank" rel="noopener" aria-label="Instagram">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zM12 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg>
-    </a>
-    <a href="mailto:gsagarraga@gmail.com" aria-label="E-mail">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3h15A2.5 2.5 0 0 1 22 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 18.5v-13zm2.2.3 7.55 6.043a.5.5 0 0 0 .5 0L19.8 5.8H4.2zM20 7.4l-7.13 5.71a2 2 0 0 1-2.5 0L4 7.4v11.1a.5.5 0 0 0 .5.5h15a.5.5 0 0 0 .5-.5V7.4z"/></svg>
-    </a>
-  </div>
-</footer>
+<footer><div class="gs-sign"><span class="gs-id"><span class="gs-logo" aria-hidden="true">GS<span>.</span></span><span><span class="gs-name">Gonzalo Sagarraga</span><span class="gs-city">San Francisco, Córdoba, Argentina · 2026</span></span></span><div class="gs-links"><a href="https://www.instagram.com/gsagarraga/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.linkedin.com/in/gsagarraga/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="mailto:gsagarraga@gmail.com"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="1"/><path d="m2 6 10 7L22 6"/></svg>Contacto</a><a class="gs-more" href="https://gsagarraga.github.io/">Más proyectos<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M5 5H19V19"/></svg></a></div></div></footer>
 
 <div id="tooltip"></div>
 <div id="cmp-tooltip-A" class="cmp-tooltip"></div>
