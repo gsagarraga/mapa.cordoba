@@ -1,5 +1,9 @@
 # Historial · Mapa interactivo de Córdoba
 
+## 2026-12-16 · Resolución de las descargas
+
+La ficha PNG y PDF se genera a 3540 píxeles de ancho con composición de escritorio. El informe A4 se procesa página por página a 307 ppp. Ambos PDF usan compresión sin pérdida cuando el navegador admite CompressionStream y JPEG de máxima calidad en navegadores anteriores.
+
 ## 2026-12-16 · Mapa, ranking y simulador
 
 Se ampliaron los márgenes y se alineó la firma con el contenido. Rubik se sirve localmente. Las barras del ranking reflejan los valores de cada departamento. El enlace y la ruta anterior simulador-bus.html abren la boleta de Córdoba en Cómo Votamos.

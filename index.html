@@ -8652,12 +8652,12 @@ body footer .gs-sign{padding-top:12px}
   }
   function todayStr(){ return new Date().toLocaleDateString('es-AR', {day:'numeric', month:'long', year:'numeric'}); }
 
-  // Captura la ficha tal como se ve (sin los botones), a doble resolución
+  // Composición de escritorio estable incluso si se descarga desde un celular.
   async function captureFicha(){
     await loadH2C();
     try{ await document.fonts.ready; }catch(e){}
     const src = document.getElementById('ficha');
-    const w = Math.round(src.getBoundingClientRect().width);
+    const w = 1180;
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:absolute;left:-30000px;top:0;width:'+w+'px;';
     const clone = src.cloneNode(true);
@@ -8668,7 +8668,18 @@ body footer .gs-sign{padding-top:12px}
     wrap.appendChild(clone);
     document.body.appendChild(wrap);
     try{
-      return await window.html2canvas(clone, { scale: 2, backgroundColor: '#fffdf8', logging: false });
+      // html2canvas copia las dimensiones calculadas de los SVG antes de cambiar el viewport.
+      const map = clone.querySelector('.fx-map svg');
+      if(map) Object.assign(map.style, {width:'252px', height:'210px', maxHeight:'210px'});
+      const chart = clone.querySelector('.fx-chart svg');
+      if(chart && fichaChart){
+        chart.outerHTML = bigChartSvg(fichaChart.series, fichaChart.year, 781, 120);
+        Object.assign(clone.querySelector('.fx-chart svg').style, {width:'100%', height:'120px'});
+      }
+      return await window.html2canvas(clone, {
+        ignoreElements: el => el.parentElement === document.body && el !== wrap && el.tagName !== 'STYLE',
+        scale: 3, windowWidth: 1366, windowHeight: 800, backgroundColor: '#fffdf8', logging: false
+      });
     } finally { wrap.remove(); }
   }
 
@@ -8683,7 +8694,31 @@ body footer .gs-sign{padding-top:12px}
     setBusy('ficha-share-img', false);
   }
 
-  // PDF sin librerías: cada página es una imagen JPEG. pages = [{jpg, w, h}], tamaño en puntos
+  // RGB sin pérdida por franjas para limitar la memoria en celulares.
+  async function pdfImage(canvas){
+    const w = canvas.width, h = canvas.height;
+    if(!window.CompressionStream){
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 1);
+      return {w, h, filter: 'DCTDecode', bytes: new Uint8Array(await blob.arrayBuffer())};
+    }
+    const ctx = canvas.getContext('2d');
+    const stream = new CompressionStream('deflate');
+    const compressed = new Response(stream.readable).arrayBuffer();
+    const writer = stream.writable.getWriter();
+    for(let y = 0; y < h; y += 64){
+      const rows = Math.min(64, h - y);
+      const rgba = ctx.getImageData(0, y, w, rows).data;
+      const rgb = new Uint8Array(w * rows * 3);
+      for(let i = 0, j = 0; i < rgba.length; i += 4){
+        rgb[j++] = rgba[i]; rgb[j++] = rgba[i+1]; rgb[j++] = rgba[i+2];
+      }
+      await writer.write(rgb);
+    }
+    await writer.close();
+    return {w, h, filter: 'FlateDecode', bytes: new Uint8Array(await compressed)};
+  }
+
+  // Tamaño en puntos. Cada página opaca se comprime de forma independiente.
   function pdfFromPages(pages, pageW, pageH, title){
     const enc = new TextEncoder();
     const parts = [], offsets = [];
@@ -8699,7 +8734,7 @@ body footer .gs-sign{padding-top:12px}
       const po = 3 + i*3, io = po + 1, co = po + 2;
       const content = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im' + i + ' Do Q';
       obj(po, function(){ push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Resources << /XObject << /Im' + i + ' ' + io + ' 0 R >> >> /Contents ' + co + ' 0 R >>'); });
-      obj(io, function(){ push('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpg.length + ' >>\nstream\n'); push(p.jpg); push('\nendstream'); });
+      obj(io, function(){ push('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /' + p.filter + ' /Length ' + p.bytes.length + ' >>\nstream\n'); push(p.bytes); push('\nendstream'); });
       obj(co, function(){ push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'); });
     });
     const info = 3 + n*3;
@@ -8718,9 +8753,9 @@ body footer .gs-sign{padding-top:12px}
     setBusy('ficha-pdf', true);
     try{
       const canvas = await captureFicha();
-      const jpg = new Uint8Array(await (await canvasToBlob(canvas, 'image/jpeg', 0.92)).arrayBuffer());
+      const page = await pdfImage(canvas);
       const W = 595.28, H = +(W * canvas.height / canvas.width).toFixed(2);
-      downloadBlob(pdfFromPages([{jpg: jpg, w: canvas.width, h: canvas.height}], W, H, 'Ficha ' + DEPARTAMENTOS[openSlug].name), fichaFilename('pdf'));
+      downloadBlob(pdfFromPages([page], W, H, 'Ficha ' + DEPARTAMENTOS[openSlug].name), fichaFilename('pdf'));
     }catch(e){ alert('No se pudo generar el PDF: ' + e.message); }
     setBusy('ficha-pdf', false);
   }
@@ -8809,9 +8844,8 @@ body footer .gs-sign{padding-top:12px}
       const note = doc.querySelector('.pdf-note'); if(note) cuts.push(note.getBoundingClientRect().top - base);
       const totalH = doc.scrollHeight;
 
-      const SCALE = 2;
-      const canvas = await window.html2canvas(doc, { scale: SCALE, backgroundColor: '#ffffff', logging: false, width: 714, height: totalH, windowWidth: 1200 });
-
+      // 96 píxeles CSS por pulgada × 3,2 ≈ 307 ppp.
+      const SCALE = 3.2;
       const PW = 794, PH = 1123, MX = 40, MT = 44, MB = 56;
       const CH = PH - MT - MB;
       const slices = [];
@@ -8827,19 +8861,29 @@ body footer .gs-sign{padding-top:12px}
       }
       const pages = [];
       for(let i = 0; i < slices.length; i++){
+        // Renderizar solo una página por vez. No reescalar una captura del informe entero.
         const pc = document.createElement('canvas');
-        pc.width = PW*SCALE; pc.height = PH*SCALE;
-        const ctx = pc.getContext('2d');
+        pc.width = Math.round(PW*SCALE); pc.height = Math.round(PH*SCALE);
+        const ctx = pc.getContext('2d', {alpha:false, willReadFrequently:true});
         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pc.width, pc.height);
-        const sy = slices[i][0]*SCALE, sh = (slices[i][1]-slices[i][0])*SCALE;
-        ctx.drawImage(canvas, 0, sy, canvas.width, sh, MX*SCALE, MT*SCALE, 714*SCALE, sh);
+        const [top, bottom] = slices[i];
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(MX*SCALE, MT*SCALE, 714*SCALE, (bottom-top)*SCALE);
+        ctx.clip();
+        await window.html2canvas(doc, {
+          ignoreElements: el => el.parentElement === document.body && el !== doc && el.tagName !== 'STYLE',
+          canvas: pc, scale: SCALE, x: -MX, y: top-MT, width: PW, height: PH,
+          windowWidth: 1200, backgroundColor: null, logging: false
+        });
+        ctx.restore();
         ctx.strokeStyle = '#ecdfd8'; ctx.lineWidth = SCALE;
         ctx.beginPath(); ctx.moveTo(MX*SCALE, (PH-MB+18)*SCALE); ctx.lineTo((PW-MX)*SCALE, (PH-MB+18)*SCALE); ctx.stroke();
         ctx.fillStyle = '#7a6a63'; ctx.font = (11*SCALE)+'px Rubik, sans-serif';
         ctx.textAlign = 'left';  ctx.fillText(DEPARTAMENTOS[slug].name + ' · Informe departamental · gsagarraga.github.io/mapa.cordoba', MX*SCALE, (PH-MB+36)*SCALE);
         ctx.textAlign = 'right'; ctx.fillText('Página ' + (i+1) + ' de ' + slices.length, (PW-MX)*SCALE, (PH-MB+36)*SCALE);
-        const jpg = new Uint8Array(await (await canvasToBlob(pc, 'image/jpeg', 0.9)).arrayBuffer());
-        pages.push({ jpg: jpg, w: pc.width, h: pc.height });
+        pages.push(await pdfImage(pc));
+        pc.width = pc.height = 0;
       }
       downloadBlob(pdfFromPages(pages, 595.28, 841.89, 'Informe ' + DEPARTAMENTOS[slug].name), 'informe-' + slug + '.pdf');
     }catch(e){ alert('No se pudo generar el informe: ' + e.message); }
