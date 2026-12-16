@@ -1,5 +1,9 @@
 # Historial · Mapa interactivo de Córdoba
 
+## 2026-12-16 · Mapa, ranking y simulador
+
+Se ampliaron los márgenes y se alineó la firma con el contenido. Rubik se sirve localmente. Las barras del ranking reflejan los valores de cada departamento. El enlace y la ruta anterior simulador-bus.html abren la boleta de Córdoba en Cómo Votamos.
+
 ## 2026-12-16 · Pie de página
 
 Se explicitó la autoría y se centró el grupo de enlaces de contacto en pantallas angostas.
